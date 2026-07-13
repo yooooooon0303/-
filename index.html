@@ -1,1 +1,67 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <title>열섬현상과 전력수요 분석</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.3.2/papaparse.min.js"></script>
+    <style>
+        body { font-family: sans-serif; padding: 20px; }
+        canvas { max-width: 800px; margin-bottom: 40px; }
+    </style>
+</head>
+<body>
+    <h1>열섬현상과 전력수요의 상관관계 분석</h1>
+    <canvas id="mixedChart"></canvas>
+    <canvas id="scatterChart"></canvas>
 
+    <script>
+        async function loadData() {
+            // CSV 파일 불러오기 (PapaParse 라이브러리 사용)
+            const tempResponse = await fetch('temp.csv');
+            const powerResponse = await fetch('power.csv');
+            
+            const tempText = await tempResponse.text();
+            const powerText = await powerResponse.text();
+
+            const tempParsed = Papa.parse(tempText, { header: true, encoding: "cp949" }).data;
+            const powerParsed = Papa.parse(powerText, { header: true, encoding: "cp949" }).data;
+
+            // 데이터 병합 (날짜 기준)
+            const combined = tempParsed.map(t => {
+                const p = powerParsed.find(x => x['날짜'] === t['날짜']);
+                return {
+                    date: t['날짜'],
+                    temp: parseFloat(t['최고기온']),
+                    power: parseFloat(p ? p['전력수요'] : 0)
+                };
+            });
+
+            // 차트 렌더링
+            const labels = combined.map(x => x.date);
+            const temps = combined.map(x => x.temp);
+            const powers = combined.map(x => x.power);
+
+            // 1. 이중 Y축 그래프
+            new Chart(document.getElementById('mixedChart'), {
+                type: 'bar',
+                data: {
+                    labels: labels,
+                    datasets: [
+                        { label: '최고기온(°C)', data: temps, type: 'line', yAxisID: 'y' },
+                        { label: '전력수요(MW)', data: powers, type: 'bar', yAxisID: 'y1' }
+                    ]
+                },
+                options: { scales: { y: { position: 'left' }, y1: { position: 'right' } } }
+            });
+
+            // 2. 산점도 그래프
+            new Chart(document.getElementById('scatterChart'), {
+                type: 'scatter',
+                data: { datasets: [{ label: '기온 vs 전력', data: combined.map(x => ({x: x.temp, y: x.power})) }] }
+            });
+        }
+        loadData();
+    </script>
+</body>
+</html>
